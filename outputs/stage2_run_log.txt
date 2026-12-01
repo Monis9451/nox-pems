@@ -1,0 +1,149 @@
+1. DATA LOADED
+   rows: 36,733   columns: ['AT', 'AP', 'AH', 'AFDP', 'GTEP', 'TIT', 'TAT', 'TEY', 'CDP', 'CO', 'NOX', 'YEAR', 'HOUR_INDEX']
+YEAR
+2011    7411
+2012    7628
+2013    7152
+2014    7158
+2015    7384
+
+2. EXPLORATION
+   Missing values per column: 0 in total
+         mean    std      min      max
+AT      17.71   7.45    -6.23    37.10
+AP    1013.07   6.46   985.85  1036.60
+AH      77.87  14.46    24.08   100.20
+AFDP     3.93   0.77     2.09     7.61
+GTEP    25.56   4.20    17.70    40.72
+TIT   1081.43  17.54  1000.80  1100.90
+TAT    546.16   6.84   511.04   550.61
+CDP     12.06   1.09     9.85    15.16
+TEY    133.51  15.62   100.02   179.50
+NOX     65.29  11.68    25.90   119.91
+   saved figure: outputs/figures/fig01_nox_by_year.png
+   Median NOx per year (mg/m³): {2011: 65.5, 2012: 67.2, 2013: 68.7, 2014: 59.3, 2015: 56.8}
+   saved figure: outputs/figures/fig02_correlation.png
+   Correlation of each input with NOx:
+AT     -0.56
+TIT    -0.21
+GTEP   -0.20
+AFDP   -0.19
+CDP    -0.17
+TEY    -0.12
+TAT    -0.09
+AH      0.16
+AP      0.19
+   Input pairs with |r| > 0.9 (collinear): [('GTEP', 'CDP', np.float64(0.98)), ('GTEP', 'TEY', np.float64(0.96)), ('TIT', 'CDP', np.float64(0.91)), ('TIT', 'TEY', np.float64(0.91)), ('CDP', 'TEY', np.float64(0.99))]
+
+3. CLEANING
+   AH > 100 % (sensor over-range): 478 rows -> clipped to 100 %
+   Negative values where physically impossible (all except AT): 0
+   % of rows flagged as IQR outliers per variable:
+AT       0.00
+AP       1.67
+AH       0.36
+AFDP     1.52
+GTEP     0.02
+TIT      0.86
+TAT     13.49
+CDP      0.03
+TEY      0.09
+NOX      2.55
+   Rows with at least one flagged value: 17.7 %
+   Decision: KEEP them. They are real hourly operating states (part load, start-up,
+   cold or humid days), not sensor errors. A PEMS must also work in those states, and
+   tree models are not distorted by extreme input values.
+   saved figure: outputs/figures/fig03_outliers.png
+
+4. SPLIT
+   Train 2011-2013: 22,191 rows | Test 2014-2015: 14,542 rows
+   Why by time: neighbouring hours are nearly identical, so a random split would leak
+   information and overstate accuracy. A PEMS must predict FUTURE hours.
+   Scaling: StandardScaler inside the linear-regression pipeline (fitted on training
+   folds only, so no test information leaks). Tree models split on thresholds and
+   do not need scaling.
+
+5. REFERENCE AND BASELINE MODELS (cross-validated on 2011-2013)
+   Linear regression (reference)              CV RMSE = 8.60 mg/m³  (1 s)
+   Random forest (default)                    CV RMSE = 6.05 mg/m³  (27 s)
+   Gradient boosting (default) = BASELINE     CV RMSE = 5.97 mg/m³  (2 s)
+   Baseline choice: gradient boosting builds many shallow trees, each correcting the
+   last, so it captures the non-linear (exponential) temperature effect and input
+   interactions that a straight line cannot. It is fast enough for real-time use.
+
+6. OPTIMISATION
+   6a. Physics features SH + PR: CV RMSE 5.97 -> 5.89 mg/m³ -> KEEP
+   6b. Randomized search: 40 settings x 3 year-folds = 120 fits in 78 s
+       Best settings: {'min_samples_leaf': 80, 'max_leaf_nodes': 63, 'max_iter': 300, 'max_features': 0.5, 'max_depth': None, 'learning_rate': 0.05, 'l2_regularization': 0.0}
+       CV RMSE: baseline 5.97 -> optimised 5.79 mg/m³
+
+7. EVALUATION A: STATIC MODEL (train 2011-2013 once, test 2014-2015)
+                        Model  Test R2  Test RMSE (mg/m³)  Test MAE (mg/m³)  Mean bias (mg/m³)  Train RMSE (mg/m³)
+Linear regression (reference)    0.059             10.261             8.243              5.836               7.972
+      Random forest (default)   -0.327             12.182            10.637              9.902               1.412
+ Gradient boosting - baseline   -0.436             12.676            11.301             10.711               3.699
+    Gradient boosting - tuned   -0.433             12.661            11.220             10.604               3.218
+   Median NOx fell from 68.7 (2013) to 59.3 mg/m³ (2014) while load and firing temperature stayed
+   about the same. Every static model therefore over-predicts (positive bias) and R² can even
+   turn negative (worse than guessing the test mean). The plant itself changed after 2013:
+   likely combustor maintenance/re-tuning or analyser recalibration. This is concept drift.
+
+8. EVALUATION B: MONTHLY RECALIBRATION (walk-forward, the realistic PEMS scenario)
+   8a. Training-window length chosen on 2013 (history 2011-2012 only):
+       all history  validation RMSE (2013) = 6.63 mg/m³
+       12 months    validation RMSE (2013) = 6.78 mg/m³
+       8 months     validation RMSE (2013) = 6.46 mg/m³
+       6 months     validation RMSE (2013) = 6.40 mg/m³
+       4 months     validation RMSE (2013) = 6.50 mg/m³
+       -> chosen: 6 months. Recent data describe the CURRENT state of the burner and
+          sensors better; too short a window misses part of the seasonal (ambient) range.
+   8b. Optimisation ladder on the test years 2014-2015:
+       0. Baseline: default GB, static               R² -0.436 | RMSE 12.68 | MAE 11.30 mg/m³
+       1. + monthly recalibration                    R²  0.419 | RMSE  8.06 | MAE  6.17 mg/m³
+       2. + physics features + tuned settings        R²  0.434 | RMSE  7.96 | MAE  5.96 mg/m³
+       3. + 6 months training window = FINAL         R²  0.674 | RMSE  6.04 | MAE  4.09 mg/m³
+       Reference: linear regression, same scheme     R²  0.357 | RMSE  8.48 | MAE  6.32 mg/m³
+   Baseline -> final: RMSE 12.68 -> 6.04 mg/m³ (52 % lower), R² -0.436 -> 0.674
+   Effect of tuning + physics features alone (step 1 -> 2): RMSE 8.06 -> 7.96 mg/m³
+
+   What the final numbers mean physically:
+   - Mean NOx in 2014-2015 is 60.0 mg/m³; typical error (MAE) is 4.1 mg/m³ = 7 % of it.
+   - R² = 0.67: the model explains about 67 % of the hour-to-hour NOx
+     variation caused by weather, load and firing temperature; the rest is burner state, fuel
+     quality and analyser noise that no input variable records.
+   - RMSE = 6.0 mg/m³ is the safety margin to keep below a permit limit if
+     the prediction is used while the analyser is offline.
+
+   Final scheme per test year (static model RMSE shown for comparison):
+ Year    R2  RMSE   MAE  Mean bias (mg/m³)  Static RMSE (mg/m³)
+ 2014 0.531 6.825 4.479              1.185               10.608
+ 2015 0.785 5.166 3.709              0.747               14.375
+   saved figure: outputs/figures/fig04_optimisation_ladder.png
+   saved figure: outputs/figures/fig05_parity.png
+   saved figure: outputs/figures/fig06_residuals.png
+   saved figure: outputs/figures/fig07_drift_static_vs_recalibrated.png
+
+9. INTERPRETATION
+   Permutation importance (model trained on 2014, tested on 2015: RMSE 9.18):
+SH      3.01
+AT      0.89
+TAT     0.71
+TIT     0.68
+TEY     0.44
+CDP     0.15
+PR      0.13
+AH      0.03
+AP     -0.00
+GTEP   -0.13
+AFDP   -0.63
+   saved figure: outputs/figures/fig08_feature_importance.png
+   TIT: 1035.0 -> 1100.3 °C  ==>  NOx 77.0 -> 55.6 mg/m³
+   CDP: 10.2 -> 14.3 bar  ==>  NOx 53.7 -> 53.2 mg/m³
+   AT: 2.7 -> 32.2 °C  ==>  NOx 65.8 -> 50.4 mg/m³
+   AH: 40.7 -> 100.0 %  ==>  NOx 57.8 -> 49.2 mg/m³
+   saved figure: outputs/figures/fig09_sensitivity.png
+   Humidity check: model d(ln NOx)/dH = -13.5 per kg/kg (-1.3 % per g/kg) vs Subpart GG correction = -19 per kg/kg (-1.9 % per g/kg)
+
+10. SAVED: data/gt_all_years.csv, outputs/model_config.json, outputs/test_predictions.csv,
+    outputs/*.csv, outputs/figures/*.png
+DONE.

@@ -1,0 +1,235 @@
+{
+  "features": [
+    "AT",
+    "AP",
+    "AH",
+    "AFDP",
+    "GTEP",
+    "TIT",
+    "TAT",
+    "CDP",
+    "TEY"
+  ],
+  "use_physics_features": true,
+  "model_columns": [
+    "AT",
+    "AP",
+    "AH",
+    "AFDP",
+    "GTEP",
+    "TIT",
+    "TAT",
+    "CDP",
+    "TEY",
+    "SH",
+    "PR"
+  ],
+  "best_params": {
+    "min_samples_leaf": 80,
+    "max_leaf_nodes": 63,
+    "max_iter": 300,
+    "max_features": 0.5,
+    "max_depth": null,
+    "learning_rate": 0.05,
+    "l2_regularization": 0.0
+  },
+  "window_hours": 3600,
+  "window_name": "6 months",
+  "window_validation_rmse_2013": {
+    "all history": 6.6334276687819544,
+    "12 months": 6.775534199167209,
+    "8 months": 6.463147905144718,
+    "6 months": 6.400181748321529,
+    "4 months": 6.496302360232396
+  },
+  "cv_rmse": {
+    "baseline": 5.970893493480538,
+    "physics_features": 5.8918575822102826,
+    "tuned": 5.785186034674692
+  },
+  "evaluation_A_static": [
+    {
+      "Model": "Linear regression (reference)",
+      "Test R2": 0.0588,
+      "Test RMSE (mg/m\u00b3)": 10.2611,
+      "Test MAE (mg/m\u00b3)": 8.2428,
+      "Mean bias (mg/m\u00b3)": 5.8357,
+      "Train RMSE (mg/m\u00b3)": 7.972
+    },
+    {
+      "Model": "Random forest (default)",
+      "Test R2": -0.3266,
+      "Test RMSE (mg/m\u00b3)": 12.1822,
+      "Test MAE (mg/m\u00b3)": 10.6374,
+      "Mean bias (mg/m\u00b3)": 9.9019,
+      "Train RMSE (mg/m\u00b3)": 1.4122
+    },
+    {
+      "Model": "Gradient boosting - baseline",
+      "Test R2": -0.4364,
+      "Test RMSE (mg/m\u00b3)": 12.6763,
+      "Test MAE (mg/m\u00b3)": 11.3013,
+      "Mean bias (mg/m\u00b3)": 10.7109,
+      "Train RMSE (mg/m\u00b3)": 3.699
+    },
+    {
+      "Model": "Gradient boosting - tuned",
+      "Test R2": -0.433,
+      "Test RMSE (mg/m\u00b3)": 12.6612,
+      "Test MAE (mg/m\u00b3)": 11.2196,
+      "Mean bias (mg/m\u00b3)": 10.6045,
+      "Train RMSE (mg/m\u00b3)": 3.218
+    }
+  ],
+  "evaluation_B_ladder": [
+    {
+      "Step": "0. Baseline: default GB, static",
+      "Test R2": -0.4364,
+      "Test RMSE (mg/m\u00b3)": 12.6763,
+      "Test MAE (mg/m\u00b3)": 11.3013,
+      "Mean bias (mg/m\u00b3)": 10.7109
+    },
+    {
+      "Step": "1. + monthly recalibration",
+      "Test R2": 0.4187,
+      "Test RMSE (mg/m\u00b3)": 8.064,
+      "Test MAE (mg/m\u00b3)": 6.1673,
+      "Mean bias (mg/m\u00b3)": 4.7769
+    },
+    {
+      "Step": "2. + physics features + tuned settings",
+      "Test R2": 0.4342,
+      "Test RMSE (mg/m\u00b3)": 7.9557,
+      "Test MAE (mg/m\u00b3)": 5.9643,
+      "Mean bias (mg/m\u00b3)": 4.4253
+    },
+    {
+      "Step": "3. + 6 months training window = FINAL",
+      "Test R2": 0.6739,
+      "Test RMSE (mg/m\u00b3)": 6.0401,
+      "Test MAE (mg/m\u00b3)": 4.0881,
+      "Mean bias (mg/m\u00b3)": 0.9628
+    },
+    {
+      "Step": "Reference: linear regression, same scheme",
+      "Test R2": 0.3566,
+      "Test RMSE (mg/m\u00b3)": 8.4841,
+      "Test MAE (mg/m\u00b3)": 6.3243,
+      "Mean bias (mg/m\u00b3)": 1.5625
+    }
+  ],
+  "per_year_final": [
+    {
+      "Year": 2014,
+      "R2": 0.5314,
+      "RMSE": 6.8254,
+      "MAE": 4.479,
+      "Mean bias (mg/m\u00b3)": 1.1855,
+      "Static RMSE (mg/m\u00b3)": 10.6076
+    },
+    {
+      "Year": 2015,
+      "R2": 0.7846,
+      "RMSE": 5.1661,
+      "MAE": 3.7092,
+      "Mean bias (mg/m\u00b3)": 0.747,
+      "Static RMSE (mg/m\u00b3)": 14.3746
+    }
+  ],
+  "importance": {
+    "SH": 3.0055,
+    "AT": 0.8949,
+    "TAT": 0.7088,
+    "TIT": 0.6825,
+    "TEY": 0.4386,
+    "CDP": 0.1522,
+    "PR": 0.1295,
+    "AH": 0.027,
+    "AP": -0.0032,
+    "GTEP": -0.1308,
+    "AFDP": -0.629
+  },
+  "importance_holdout_rmse": 9.182585981362974,
+  "sensitivity": {
+    "TIT": {
+      "from": 1035.032,
+      "to": 1100.268,
+      "nox_from": 77.03340640496378,
+      "nox_to": 55.5801361568734
+    },
+    "CDP": {
+      "from": 10.183,
+      "to": 14.29068,
+      "nox_from": 53.690745478080636,
+      "nox_to": 53.21052084516527
+    },
+    "AT": {
+      "from": 2.719204,
+      "to": 32.19768,
+      "nox_from": 65.83626478702271,
+      "nox_to": 50.3519963707369
+    },
+    "AH": {
+      "from": 40.70992,
+      "to": 100.0,
+      "nox_from": 57.837980307189724,
+      "nox_to": 49.159209626839484
+    }
+  },
+  "humidity_slope_model_per_kgkg": -13.450680042353563,
+  "ranges": {
+    "AT": {
+      "min": 1.539514,
+      "max": 32.967359999999985,
+      "median": 17.801
+    },
+    "AP": {
+      "min": 995.7466000000001,
+      "max": 1031.3,
+      "median": 1012.6
+    },
+    "AH": {
+      "min": 37.601639999999996,
+      "max": 100.0,
+      "median": 80.47
+    },
+    "AFDP": {
+      "min": 2.3453660000000003,
+      "max": 6.171941999999995,
+      "median": 3.9377
+    },
+    "GTEP": {
+      "min": 18.29398,
+      "max": 35.286079999999956,
+      "median": 25.104
+    },
+    "TIT": {
+      "min": 1030.0,
+      "max": 1100.3,
+      "median": 1085.9
+    },
+    "TAT": {
+      "min": 523.3232,
+      "max": 550.44,
+      "median": 549.88
+    },
+    "CDP": {
+      "min": 10.110660000000001,
+      "max": 14.393339999999997,
+      "median": 11.965
+    },
+    "TEY": {
+      "min": 102.89320000000001,
+      "max": 168.07,
+      "median": 133.73
+    }
+  },
+  "test_mean_nox": 59.97732712144134,
+  "median_nox_by_year": {
+    "2011": 65.54,
+    "2012": 67.25,
+    "2013": 68.65,
+    "2014": 59.28,
+    "2015": 56.84
+  }
+}
